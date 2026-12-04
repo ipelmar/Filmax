@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 5,
+  "id": "com.filmax.grading",
+  "name": "Filmax",
+  "version": "0.1.0",
+  "main": "index.html",
+  "host": { "app": "premierepro", "minVersion": "25.6.0" },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "filmax-grading",
+      "label": { "default": "Filmax" },
+      "minimumSize": { "width": 280, "height": 340 },
+      "preferredDockedSize": { "width": 330, "height": 600 }
+    }
+  ]
+}

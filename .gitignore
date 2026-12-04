@@ -1,0 +1,20 @@
+# Local Adobe SDKs and downloads
+/sdk/
+/premiere-windows-sdk/
+
+# Local output from the Linux and Windows builds
+/build/
+/build-*/
+CMakeUserPresets.json
+__pycache__/
+*.pyc
+*.aex
+*.zip
+*:Zone.Identifier
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+/.vscode/
+/.idea/
