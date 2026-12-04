@@ -3,19 +3,19 @@
 Run the commands from the repository root. The portable build requires CMake
 and a C++17 compiler.
 
-## Portable renderer
+## Portable renderer on Linux
 
 ```sh
-cmake -S . -B build-wsl -DCMAKE_BUILD_TYPE=Release
-cmake --build build-wsl
-ctest --test-dir build-wsl --output-on-failure
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 Preview a Rec.709 gamma 2.4 image in binary P6 PPM format. The optional last
 argument sets the grain frame index.
 
 ```sh
-./build-wsl/film_preview input.ppm output.ppm 42
+./build/film_preview input.ppm output.ppm 42
 ```
 
 ## Windows Premiere plug-in from WSL

@@ -1,9 +1,9 @@
 # Filmax
 
-Filmax is a C++17 film-emulation effect for Adobe Premiere Pro on Windows.
-It includes camera input transforms, a Kodak Vision3 500T to 2383 stock model,
-printer controls, grain, halation, bloom, and film breath. The portable CPU
-renderer builds and runs in Ubuntu WSL.
+Filmax is an open-source film emulation plug-in for Adobe Premiere Pro.
+It models the look of Kodak Vision3 500T negative and 2383 print film, with
+controls for camera input, print response, grain, halation, bloom, and vignette.
+The plug-in runs on Windows, and the standalone renderer builds on Linux.
 
 ## Getting started
 
