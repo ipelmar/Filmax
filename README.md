@@ -57,3 +57,10 @@ under **Video Effects**.
 - [Effect controls](docs/effect-controls.md)
 - [Architecture and table generation](docs/rendering.md)
 - [Third-party sources and licenses](THIRD_PARTY.md)
+
+
+## License
+
+Filmax source code is available under the [MIT License](LICENSE).
+See [THIRD_PARTY.md](THIRD_PARTY.md) for the notices that accompany reused
+code and data.
