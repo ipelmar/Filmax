@@ -96,3 +96,36 @@ scale texture and scatter by the ratio of their gate width to Super 35.
 Grain Size and the Halation controls still adjust the result. Halation's
 **No Remjet** checkbox models stronger scatter without the backing using
 a creative gain. It is off by default.
+
+## Bloom
+
+- **Highlights** opens the source range toward lower brightness levels.
+  **Source Limiter** cuts off the lower end of that range.
+- **Details** favors the tighter lobe that retains small light sources.
+  **Diffusion** changes how far both lobes spread.
+- **Amplify** changes scatter strength. **Save Lights** reduces added light
+  on bright receivers, including the source itself.
+- **Saturation** blends between neutral scatter and the color of the light.
+  **Impact** sets the mix and retains the former Bloom slider's saved ID.
+- **Mask Mode** isolates bloom over black. Turn it off for a normal render.
+  If both optical masks are enabled, Halation is shown first.
+
+## Folder enables
+
+Each folder starts with **Enable**. Turning it off bypasses that folder and
+retains its settings. Turning Print off keeps the neutral selected stock look,
+while turning Film off allows Print adjustments on a neutral input. Disabling
+Input interprets the signal as Rec.709 gamma 2.4 and bypasses input corrections.
+Disabling Halation or Bloom also disables its mask.
+
+The enable controls default to on, including on migration from older versions.
+The new Bloom algorithm can change the look of projects that used Bloom.
+
+## Vignette
+
+**Exposure (EV)** darkens or brightens the outer region in linear light
+while preserving color ratios. It defaults to zero. **Size** sets the
+radius and **Feather** controls the edge transition. **Aspect Ratio** at
+1 matches the frame proportions. Higher values stretch the vignette
+horizontally. **Center X** and **Center Y** are percentages measured from
+the left and top. **Enable** bypasses the vignette when unchecked.

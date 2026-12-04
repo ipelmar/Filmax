@@ -1,13 +1,14 @@
 #include "film.h"
+#include "bloom.h"
 #include "camera_profile.h"
 #include "color_head.h"
 #include "defringe.h"
 #include "halation.h"
 #include "grain.h"
 #include "film_format.h"
-#include "light_spread.h"
 #include "parallel_rows.h"
 #include "print_model.h"
+#include "vignette.h"
 
 #include <algorithm>
 #include <cmath>
@@ -61,13 +62,66 @@ private:
     ExpandProfile profile;
 };
 
+// Resolve enabled stages without changing the saved parameters. Disabling
+// Print keeps the neutral film stock transform; disabling Film selects a
+// neutral input for independent print adjustments.
+Settings activeSettings(const Settings& requested) {
+    auto active = requested;
+    const auto& enable = requested.enabled;
+    if (!enable.input) {
+        active.source = InputSource::rec709;
+        active.exposureEv = active.temperature = active.tint = 0.0f;
+        active.defringe.enabled = false;
+    }
+    if (!enable.film) {
+        active.stock = FilmStock::none;
+        active.format = FilmFormat::custom;
+        active.pushPullEv = 0.0f;
+    }
+    if (!enable.print) {
+        active.print = {};
+        active.printDensity = 0.0f;
+        active.look = enable.film ? 1.0f : 0.0f;
+    }
+    if (!enable.colorHead) active.colorHead.impact = 0.0f;
+    if (!enable.expand) active.expand = {};
+    if (!enable.halation) {
+        active.halation = 0.0f;
+        active.halationControls.maskMode = false;
+    }
+    if (!enable.bloom) {
+        active.bloom = 0.0f;
+        active.bloomControls.maskMode = false;
+    }
+    if (!enable.grain) active.grain = 0.0f;
+    if (!enable.vignette) active.vignette.exposureEv = 0.0f;
+    if (!enable.filmMotion) active.filmBreath = 0.0f;
+    return active;
+}
+
+// Render an isolated light field with a two-stop display lift for inspection.
+template <typename Light>
+void showLightMask(std::vector<Rgb>& image, int width, int height, const Light& sample) {
+    parallelRows(height, image.size(), [&](int first, int last) {
+        for (int y = first; y < last; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const auto i = static_cast<std::size_t>(y)*width+x;
+                const auto light = sample(x, y, i, image[i]);
+                auto encode = [](float v) { return std::pow(unit(4.0f*v), 1.0f/2.4f); };
+                image[i] = {encode(light.r), encode(light.g), encode(light.b)};
+            }
+        }
+    });
+}
+
 }  // namespace
 
 std::vector<Rgb> render(const std::vector<Rgb>& input, int width, int height,
-                        std::uint32_t frame, const Settings& settings, OutputRange range) {
+                        std::uint32_t frame, const Settings& requested, OutputRange range) {
     if (width <= 0 || height <= 0 || std::size_t(width)*height != input.size())
         throw std::invalid_argument("Invalid film frame dimensions");
 
+    const auto settings = activeSettings(requested);
     const float phase = static_cast<float>(frame % 1440);
     const float breathing = unit(settings.filmBreath) *
         (0.70f*std::sin(phase*6.2831853f/120.0f) +
@@ -88,7 +142,8 @@ std::vector<Rgb> render(const std::vector<Rgb>& input, int width, int height,
     const float developmentContrast = std::exp2(0.12f*pushPull);
     const ExpandTransform expand(settings.expand);
     const bool expandActive = expand.active();
-    if (!settings.halationControls.maskMode && !colorHead.active() && settings.source == InputSource::rec709 && !settings.defringe.enabled && !expandActive && exposure == 1 && temperature == 0 && tint == 0 && look == 0 && settings.halation <= 0 && bloom == 0 && grain == 0)
+    const VignetteTransform vignette(width, height, settings.vignette);
+    if (!vignette.active() && !settings.halationControls.maskMode && !settings.bloomControls.maskMode && !colorHead.active() && settings.source == InputSource::rec709 && !settings.defringe.enabled && !expandActive && exposure == 1 && temperature == 0 && tint == 0 && look == 0 && settings.halation <= 0 && bloom == 0 && grain == 0)
         return input;
 
     std::vector<Rgb> output(input.size());
@@ -104,25 +159,22 @@ std::vector<Rgb> render(const std::vector<Rgb>& input, int width, int height,
     });
     applyDefringe(output, width, height, settings.defringe);
     const float formatScale = filmFormatScale(settings.format);
-    const HalationField halation(output, width, height, settings.halation,
-                                 settings.halationControls, formatScale);
+    const HalationField halation(output, width, height,
+        settings.bloomControls.maskMode && !settings.halationControls.maskMode ? 0.0f : settings.halation,
+        settings.halationControls, formatScale);
     if (settings.halationControls.maskMode) {
-        for (std::size_t i = 0; i < output.size(); ++i) {
-            const auto halo = halation.sample(i, output[i]);
-            // Display the faint linear scatter with a fixed two-stop lift.
-            auto preview = [](float value) { return std::pow(unit(4.0f*value), 1.0f/2.4f); };
-            output[i] = {preview(halo.r), preview(halo.g), preview(halo.b)};
-        }
+        showLightMask(output, width, height, [&](int, int, std::size_t i, Rgb receiver) {
+            return halation.sample(i, receiver);
+        });
         return output;
     }
 
-    std::vector<float> glow;
-    if (bloom > 0.0f) {
-        glow.resize(output.size());
-        std::transform(output.begin(), output.end(), glow.begin(), [](Rgb c) {
-            return std::clamp(luma(c)-0.55f, 0.0f, 2.0f);
+    const BloomField bloomField(output, width, height, bloom, settings.bloomControls);
+    if (settings.bloomControls.maskMode) {
+        showLightMask(output, width, height, [&](int x, int y, std::size_t, Rgb receiver) {
+            return bloomField.sample(x, y, receiver);
         });
-        spread(glow, width, height, std::max(1, height/95));
+        return output;
     }
 
     const GrainField grainField(grain, settings.grainSize, height, frame, formatScale);
@@ -135,10 +187,10 @@ std::vector<Rgb> render(const std::vector<Rgb>& input, int width, int height,
         for (int y = first; y < last; ++y) {
             for (int x = 0; x < width; ++x) {
                 const auto i = std::size_t(y)*width+x;
-                const float white = glow.empty() ? 0.0f : glow[i]*bloom*0.34f;
                 auto c = output[i];
                 const auto halo = halation.sample(i, c);
-                c = {c.r+halo.r+white, c.g+halo.g+white, c.b+halo.b+white};
+                const auto glow = bloomField.sample(x, y, c);
+                c = {c.r+halo.r+glow.r, c.g+halo.g+glow.g, c.b+halo.b+glow.b};
                 Rgb printed = c;
                 if (look > 0) {
                     // Model a development speed and contrast change around 18% gray.
@@ -158,7 +210,9 @@ std::vector<Rgb> render(const std::vector<Rgb>& input, int width, int height,
                 }
                 const Rgb blended{mix(c.r, printed.r, look), mix(c.g, printed.g, look),
                                   mix(c.b, printed.b, look)};
-                c = print.encode(fitNegativeChannels(opticalHead ? blended : colorHead.apply(blended)), look > 0.0f);
+                const auto graded = opticalHead ? blended : colorHead.apply(blended);
+                const auto shaded = vignette.apply(graded, x, y);
+                c = print.encode(fitNegativeChannels(shaded), look > 0.0f);
                 if (expandActive) c = expand.apply(c);
                 if (!stockGrain && grain > 0) c = grainField.applyLegacy(c, x, y);
                 output[i] = {std::clamp(c.r, 0.0f, ceiling),

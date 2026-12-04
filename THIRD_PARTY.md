@@ -67,3 +67,10 @@ for DJI D-Log and DaVinci Intermediate, and
 [Colour 0.4.7](https://github.com/colour-science/colour/tree/v0.4.7) for
 Blackmagic Film Gen 5, Fujifilm F-Log/F-Log2, Nikon N-Log, and Sony S-Log2.
 See [Colour's BSD-3-Clause license](licenses/Colour.txt).
+
+## Bloom references
+
+OpenFilm's two-scale [optics model](https://github.com/xanderlzy/OpenFilm/blob/0c08af05a9348a72f929c26a7faf4e97d0a2278a/src/core/optics.cpp)
+and [Dehancer's Bloom guide](https://www.dehancer.com/learn/article/bloom)
+informed the design. Filmax uses its own source selection, color and
+highlight protection, and shares its separable filter with Halation.

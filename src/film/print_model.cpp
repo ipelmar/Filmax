@@ -39,7 +39,8 @@ float cineonEncode(float value) {
 }  // namespace
 
 PrintTransform::PrintTransform(const PrintSettings& settings, FilmStock stock, float printDensity)
-    : profile(settings.profile),
+    : profile(stock == FilmStock::none && settings.profile != PrintProfile::cineon
+                  ? PrintProfile::linear : settings.profile),
       uses2383(profile == PrintProfile::kodak2383 ||
                (profile == PrintProfile::automatic && stock == FilmStock::vision3_500t_2383)),
       density(std::pow(10.0f, -std::clamp(printDensity, -1.0f, 1.0f))),

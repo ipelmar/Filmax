@@ -61,7 +61,8 @@ with tempfile.TemporaryDirectory(prefix="filmax-", dir=temp_root) as staging:
         win(root / "src/film/stock_model.cpp"), win(root / "src/film/camera_profile.cpp"),
         win(root / "src/film/print_model.cpp"), win(root / "src/film/defringe.cpp"),
         win(root / "src/film/color_head.cpp"), win(root / "src/film/light_spread.cpp"),
-        win(root / "src/film/halation.cpp"), win(root / "src/film/grain.cpp"), win(obj),
+        win(root / "src/film/halation.cpp"), win(root / "src/film/grain.cpp"),
+        win(root / "src/film/bloom.cpp"), win(root / "src/film/vignette.cpp"), win(obj),
         "-o", win(plugin))
     if "--smoke-test" in sys.argv:
         test = stage / "check_premiere_halation.exe"

@@ -9,7 +9,7 @@ struct Rgb {
     float r, g, b;
 };
 
-enum class FilmStock { legacy, vision3_500t_2383 };
+enum class FilmStock { legacy, vision3_500t_2383, none };
 
 enum class ExpandProfile { normal, luma };
 
@@ -71,6 +71,39 @@ struct HalationSettings {
     bool noRemjet = false;
 };
 
+struct BloomSettings {
+    float highlights = 50.0f;      // Higher values include more of the tonal range.
+    float sourceLimiter = 0.0f;    // Exclude the lower end of the selected range.
+    float details = 50.0f;          // Balance tight highlight detail against the soft tail.
+    float diffusion = 50.0f;        // Scale the scatter radius.
+    float amplify = 50.0f;         // Drive the strength of the emitted light.
+    float saveLights = 50.0f;      // Reduce added light on bright receivers.
+    float saturation = 70.0f;      // Hue comes from the source. 0 makes it neutral.
+    bool maskMode = false;
+};
+
+struct VignetteSettings {
+    float exposureEv = 0.0f;
+    float size = 75.0f;        // Radius in percent of the frame half-size.
+    float feather = 50.0f;     // Transition width relative to the radius.
+    float aspectRatio = 1.0f;  // Multiplier relative to the frame aspect.
+    float centerX = 50.0f;     // Percent from the left edge.
+    float centerY = 50.0f;     // Percent from the top edge.
+};
+
+struct ToolEnables {
+    bool input = true;
+    bool film = true;
+    bool print = true;
+    bool colorHead = true;
+    bool expand = true;
+    bool halation = true;
+    bool bloom = true;
+    bool grain = true;
+    bool filmMotion = true;
+    bool vignette = true;
+};
+
 struct Settings {
     float exposureEv = 0.0f;
     float printDensity = 0.0f;
@@ -92,6 +125,9 @@ struct Settings {
     ColorHeadSettings colorHead;
     HalationSettings halationControls;
     FilmFormat format = FilmFormat::custom;
+    BloomSettings bloomControls;
+    ToolEnables enabled;
+    VignetteSettings vignette;
 };
 
 enum class OutputRange { bounded, extended };

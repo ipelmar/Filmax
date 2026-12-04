@@ -44,7 +44,7 @@ SPErr acquire(const char* name, int32 version, const void** suite) {
 struct FloatPixel { float blue, green, red, alpha; };
 
 template <typename Pixel>
-void checkFormat(EffectMain effect, PF_InData& in_data, std::vector<PF_ParamDef>& parameters,
+void checkFormat(EffectMain effect, PF_InData& in_data, std::vector<PF_ParamDef> parameters,
                  PrPixelFormat format) {
     activeFormat = format;
     constexpr float scale = std::is_same_v<Pixel, FloatPixel> ? 1.0f : 255.0f;
@@ -81,6 +81,9 @@ void checkFormat(EffectMain effect, PF_InData& in_data, std::vector<PF_ParamDef>
               "EffectMain render returned an error");
     };
 
+    for (int id = 200; id <= 209; ++id)
+        check(parameter(id).u.bd.dephault != 0 && parameter(id).u.bd.value != 0,
+              "Each tool folder must be enabled by default");
     parameter(6).u.fs_d.value = 0;  // grain
     parameter(5).u.fs_d.value = 0;  // bloom
     parameter(11).u.pd.value = 2;   // 500T / 2383
@@ -102,6 +105,34 @@ void checkFormat(EffectMain effect, PF_InData& in_data, std::vector<PF_ParamDef>
     check(maskRed > 0.35f, "Mask Mode should display the halo");
     check(output[farPixel].red/scale < 1.0f/255, "Mask Mode should keep distant pixels black");
     check(output[edge].alpha == scale, "Mask Mode should keep source alpha");
+
+    parameter(205).u.bd.value = 0;  // Halation Enable overrides its mask.
+    parameter(5).u.fs_d.value = 100;  // Bloom Impact
+    parameter(45).u.fs_d.value = 100;  // Highlights
+    parameter(52).u.bd.value = 1;  // Bloom Mask Mode
+    render();
+    const float bloomRed = output[edge].red/scale;
+    check(bloomRed > 0.10f && output[edge].alpha == scale,
+          "Bloom Mask Mode should isolate the bloom response");
+    parameter(206).u.bd.value = 0;
+    render();
+    check(std::abs(output[edge].red/scale-bypassRed) < 0.005f,
+          "Bloom Enable should bypass both Bloom and its mask");
+    std::cout << "Bloom mask red: " << bloomRed << ", bypass verified\n";
+
+    const float originalCorner = output[0].red/scale;
+    const int centerPixel = height/2*width+width/2;
+    const float originalCenter = output[centerPixel].red/scale;
+    parameter(53).u.fs_d.value = -2;  // Vignette exposure.
+    render();
+    check(output[0].red/scale < originalCorner*0.75f &&
+          std::abs(output[centerPixel].red/scale-originalCenter) < 0.005f,
+          "Vignette should darken corners while preserving the center");
+    parameter(209).u.bd.value = 0;
+    render();
+    check(std::abs(output[0].red/scale-originalCorner) < 0.005f,
+          "Vignette Enable should bypass its exposure");
+    std::cout << "Vignette center and bypass verified\n";
 }
 
 }  // namespace

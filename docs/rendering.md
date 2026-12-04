@@ -59,3 +59,11 @@ published RMS density response to projected RGB at neutral exposure points.
 The generated tables are checked in so a fresh clone can build the renderer
 without the offline libraries. Record reused code, profile sources, revisions,
 and licenses in [THIRD_PARTY.md](../THIRD_PARTY.md).
+
+## Bloom
+
+Bloom uses linear RGB emission with a soft brightness knee and highlight
+compression for extreme values. The narrow lobe uses the shared separable
+filter at full resolution. The distant lobe is area averaged, filtered at
+reduced resolution, then reconstructed bilinearly. Save Lights attenuates the
+added scatter on bright receivers without clamping the input signal.

@@ -1,4 +1,6 @@
 #include "film.h"
+#include "vignette.h"
+#include "bloom.h"
 #include "film_format.h"
 #include "halation.h"
 #include "color_head.h"
@@ -294,7 +296,144 @@ void checkOpticalPrint() {
           "Optical Color Head should shift the print and preserve luminance at 100 percent");
 }
 
+void checkBloom() {
+    const int width = 81;
+    const int height = 81;
+    const Rgb dark{0.03f, 0.03f, 0.03f};
+    std::vector<Rgb> scene(width*height, dark);
+    const int center = 40;
+    for (int y = 35; y <= 45; ++y) {
+        for (int x = 35; x <= 45; ++x) scene[y*width+x] = {1.8f, 0.5f, 0.15f};
+    }
+    film::BloomSettings settings;
+    auto edge = [&](float impact = 1.0f) {
+        return film::BloomField(scene, width, height, impact, settings).sample(46, center, dark);
+    };
+
+    const auto base = edge();
+    check(base.r > base.g && base.g > base.b && base.b > 0, "Bloom should carry the emitter's color");
+    check(equal(edge(0), {}), "Bloom at zero Impact should return no light");
+    settings.saturation = 0;
+    const auto neutral = edge();
+    check(equal(neutral, {neutral.r, neutral.r, neutral.r}), "Zero Saturation should neutralize bloom");
+    settings.saturation = 70;
+    settings.sourceLimiter = 100;
+    check(equal(edge(), {}), "Source Limiter should reject weaker emitters");
+    settings.sourceLimiter = 0;
+    settings.highlights = 100;
+    check(edge().r > base.r, "Higher Highlights should include more source energy");
+    settings.highlights = 50;
+    settings.amplify = 100;
+    check(edge().r > base.r, "Amplify should increase bloom");
+    settings.amplify = 50;
+    auto point = std::vector<Rgb>(scene.size(), dark);
+    point[center*width+center] = {1.8f, 0.5f, 0.15f};
+    const auto pointBase = film::BloomField(point, width, height, 1.0f, settings)
+        .sample(center+1, center, dark);
+    settings.details = 100;
+    check(film::BloomField(point, width, height, 1.0f, settings)
+          .sample(center+1, center, dark).r > pointBase.r,
+          "More Details should strengthen bloom from a point emitter");
+    settings.details = 50;
+    const auto distant = film::BloomField(scene, width, height, 1.0f, settings).sample(60, center, dark);
+    settings.diffusion = 100;
+    check(film::BloomField(scene, width, height, 1.0f, settings).sample(60, center, dark).r
+          > distant.r + 0.0001f, "Diffusion should widen the glow");
+
+    settings.saveLights = 0;
+    const auto withoutProtection = film::BloomField(scene, width, height, 1.0f, settings)
+        .sample(center, center, {1.4f, 1.2f, 1.1f});
+    settings.saveLights = 100;
+    check(film::BloomField(scene, width, height, 1.0f, settings)
+          .sample(center, center, {1.4f, 1.2f, 1.1f}).r < withoutProtection.r*0.1f,
+          "Save Lights should reduce the extra light at a bright receiver");
+
+    film::Settings grade;
+    grade.bloomControls.maskMode = true;
+    grade.bloom = 1;
+    auto mask = film::render(scene, width, height, 0, grade);
+    check(mask[center*width+46].r > 0 && mask[0].r < 0.001f,
+          "Bloom's mask should isolate scattered light on black");
+    grade.enabled.bloom = false;
+    const auto disabled = film::render(scene, width, height, 0, grade);
+    grade.bloom = 0;
+    grade.bloomControls.maskMode = false;
+    grade.enabled.bloom = true;
+    const auto bypass = film::render(scene, width, height, 0, grade);
+    check(std::equal(disabled.begin(), disabled.end(), bypass.begin(), equal),
+          "Disabled Bloom must bypass both composite and mask");
+}
+
+void checkToolEnables() {
+    film::Settings grade;
+    grade.source = film::InputSource::camera;
+    grade.camera = film::CameraProfile::sonySgamut3;
+    grade.stock = film::FilmStock::vision3_500t_2383;
+    grade.exposureEv = 1;
+    grade.print.exposureEv = 1;
+    grade.colorHead.cyanRed = 50;
+    grade.expand.blackPoint = 25;
+    grade.halationControls.maskMode = true;
+    grade.bloomControls.maskMode = true;
+    grade.filmBreath = 1;
+    grade.vignette.exposureEv = -2;
+    grade.enabled = {false, false, false, false, false, false, false, false, false, false};
+    const std::vector<Rgb> pixels{{0.41f, 0.2f, 0.7f}, {0.8f, 0.6f, 0.4f}};
+    const auto bypass = film::render(pixels, 2, 1, 8, grade);
+    check(std::equal(pixels.begin(), pixels.end(), bypass.begin(), equal),
+          "Disabling all folders must bypass the effect");
+    grade.enabled.film = true;
+    const auto stock = film::render(pixels, 2, 1, 8, grade);
+    check(!std::equal(pixels.begin(), pixels.end(), stock.begin(), equal),
+          "Film should retain its neutral stock look when Print is off");
+    grade.enabled.film = false;
+    grade.enabled.print = true;
+    const auto print = film::render(pixels, 2, 1, 8, grade);
+    check(!std::equal(pixels.begin(), pixels.end(), print.begin(), equal),
+          "Print adjustments should still work when Film is off");
+}
+
+void checkVignette() {
+    using film::VignetteTransform;
+    const Rgb patch{0.20f, 0.10f, 0.05f};
+    film::VignetteSettings settings;
+    settings.exposureEv = -1;
+    settings.size = 65;
+    settings.feather = 0;
+    const VignetteTransform hard(101, 101, settings);
+    check(equal(hard.apply(patch, 50, 50), patch) &&
+          equal(hard.apply(patch, 0, 0), {0.10f, 0.05f, 0.025f}),
+          "Vignette should preserve the center and apply the requested edge exposure");
+    settings.exposureEv = 1;
+    check(equal(VignetteTransform(101, 101, settings).apply(patch, 0, 0), {0.40f, 0.20f, 0.10f}),
+          "Positive vignette exposure should brighten the outside");
+    settings.exposureEv = -1;
+    settings.feather = 50;
+    const float feathered = VignetteTransform(101, 101, settings).apply(patch, 10, 50).r;
+    check(feathered > hard.apply(patch, 10, 50).r && feathered < patch.r,
+          "Feather should produce an intermediate exposure across the edge");
+    settings.feather = 0;
+    settings.aspectRatio = 2;
+    const VignetteTransform wide(101, 101, settings);
+    check(wide.apply(patch, 10, 50).r > wide.apply(patch, 50, 10).r,
+          "An aspect ratio above one should stretch the ellipse horizontally");
+    settings.aspectRatio = 1;
+    settings.size = 15;
+    settings.centerX = 25;
+    settings.centerY = 75;
+    const VignetteTransform moved(101, 101, settings);
+    check(equal(moved.apply(patch, 25, 75), patch) &&
+          moved.apply(patch, 25, 25).r < patch.r && moved.apply(patch, 75, 75).r < patch.r,
+          "Center X and Y should move the unmodified center");
+    settings.size = 120;
+    check(equal(VignetteTransform(101, 101, settings).apply(patch, 25, 25), patch),
+          "Increasing Size should enlarge the unmodified area");
+}
+
 void smokeTest() {
+    checkVignette();
+    checkBloom();
+    checkToolEnables();
     checkOpticalPrint();
     checkStockGrain();
     checkThreadedRendering();

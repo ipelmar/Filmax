@@ -4,6 +4,7 @@ project(Filmax LANGUAGES CXX)
 find_package(Threads REQUIRED)
 
 add_library(film_engine
+    src/film/bloom.cpp
     src/film/camera_profile.cpp
     src/film/color_head.cpp
     src/film/defringe.cpp
@@ -13,6 +14,7 @@ add_library(film_engine
     src/film/light_spread.cpp
     src/film/print_model.cpp
     src/film/stock_model.cpp
+    src/film/vignette.cpp
 )
 target_include_directories(film_engine PUBLIC src/film)
 target_link_libraries(film_engine PRIVATE Threads::Threads)
