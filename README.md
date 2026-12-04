@@ -5,8 +5,12 @@ It models the look of Kodak Vision3 500T negative and 2383 print film, with
 controls for camera input, print response, grain, halation, bloom, and vignette.
 The plug-in runs on Windows, and the standalone renderer builds on Linux.
 
+**Early development.** Filmax is currently a v0.2.0 pre-release. Features
+and controls may change as development continues.
+
 ## Getting started
 
+- [Download the Windows pre-release](https://github.com/ipelmar/Filmax/releases/tag/v0.2.0)
 - [Build, test, and install Filmax](docs/build.md)
 - [Effect controls](docs/effect-controls.md)
 - [Rendering and table generation](docs/rendering.md)

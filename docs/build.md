@@ -1,5 +1,8 @@
 # Build and test
 
+Filmax is in early development. Windows builds are available as pre-releases
+from [GitHub Releases](https://github.com/ipelmar/Filmax/releases).
+
 Run the commands from the repository root. The portable build requires CMake
 and a C++17 compiler.
 
